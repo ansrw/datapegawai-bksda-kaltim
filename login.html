@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - DATA PEGAWAI BKSDA KALTIM</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="brand-badge" style="margin:0 auto 14px;width:50px;height:50px;font-size:18px;">BK</div>
+      <h1>DATA PEGAWAI BKSDA KALTIM</h1>
+      <p class="sub">Balai Konservasi Sumber Daya Alam Kalimantan Timur<br>Silakan login untuk melihat data pegawai.</p>
+
+      <div id="setupWarn" class="alert alert-warning" style="display:none;font-size:12.5px;">
+        <strong>Belum dikonfigurasi:</strong> Edit file <code>config.js</code> dan isi <code>SUPABASE_URL</code> serta <code>SUPABASE_ANON_KEY</code> dari Supabase Dashboard.
+      </div>
+      <div id="errBox" class="alert alert-danger" style="display:none;"></div>
+
+      <form id="loginForm" autocomplete="off">
+        <div class="form-group" style="margin-bottom:14px;">
+          <label for="username">Username</label>
+          <input type="text" id="username" class="form-control" required autofocus placeholder="Contoh: pegawai atau admin">
+        </div>
+        <div class="form-group" style="margin-bottom:20px;">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="form-control" required placeholder="Masukkan password">
+        </div>
+        <button type="submit" id="submitBtn" class="btn btn-primary" style="width:100%;padding:11px;">Masuk</button>
+      </form>
+
+      <div style="text-align:center;margin-top:18px;font-size:12.5px;color:var(--muted);">
+        Akses internal pegawai &amp; admin BKSDA Kalimantan Timur.
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    (async function () {
+      const errBox = document.getElementById('errBox');
+      const setupWarn = document.getElementById('setupWarn');
+      const form = document.getElementById('loginForm');
+      const submitBtn = document.getElementById('submitBtn');
+
+      if (!BKSDA.isConfigured()) {
+        setupWarn.style.display = 'block';
+        submitBtn.disabled = true;
+        return;
+      }
+
+      const client = BKSDA.createClient();
+      const { data: { session } } = await client.auth.getSession();
+      if (session) {
+        const params = new URLSearchParams(location.search);
+        window.location.href = params.get('next') === 'admin' ? 'admin.html' : 'index.html';
+        return;
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errBox.style.display = 'none';
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Memeriksa...';
+
+        const email = BKSDA.usernameToEmail(document.getElementById('username').value);
+        const password = document.getElementById('password').value;
+
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) {
+          errBox.textContent = 'Username atau password salah.';
+          errBox.style.display = 'block';
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Masuk';
+          return;
+        }
+
+        const role = await BKSDA.getUserRole(client, data.user.id);
+        const params = new URLSearchParams(location.search);
+        if (params.get('next') === 'admin' && role === 'admin') {
+          window.location.href = 'admin.html';
+        } else {
+          window.location.href = 'index.html';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
