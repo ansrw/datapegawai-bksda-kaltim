@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DATA PEGAWAI BKSDA KALTIM</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="page-header">
+    <div class="brand-title">
+      <div class="brand-badge">BK</div>
+      <div>
+        <h1>DATA PEGAWAI BKSDA KALTIM</h1>
+        <div class="page-meta" id="pageMeta">Memuat data...</div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <span class="count-pill" id="countBadge">Memuat...</span>
+      <a href="admin.html" id="adminBtn" class="btn btn-primary no-print" style="display:none;">Portal Admin</a>
+      <button type="button" id="logoutBtn" class="btn btn-danger no-print">Keluar</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card filter-card no-print">
+      <div class="dasar-bar">
+        <div style="font-weight:700;font-size:13px;color:#1e293b;">Dasar Penempatan:</div>
+        <div class="dasar-tabs">
+          <a href="#" class="dasar-tab active" data-dasar="kemenhut">SK Penempatan Kemenhut</a>
+          <a href="#" class="dasar-tab" data-dasar="balai">SK Penempatan Balai</a>
+        </div>
+      </div>
+
+      <div class="filter-grid">
+        <div class="form-group">
+          <label for="filterUnit">Pilih Unit Kerja:</label>
+          <select id="filterUnit" class="form-control">
+            <option value="">-- Tampilkan Semua Unit --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="filterGolongan">Filter Pangkat / Golongan:</label>
+          <select id="filterGolongan" class="form-control">
+            <option value="">-- Semua Golongan --</option>
+            <optgroup label="Status Kepegawaian">
+              <option value="__status:PNS">PNS</option>
+              <option value="__status:PPPK">PPPK</option>
+            </optgroup>
+            <optgroup label="Pangkat / Golongan" id="golOptGroup"></optgroup>
+          </select>
+        </div>
+
+        <div class="btn-group">
+          <button type="button" id="resetFilter" class="btn btn-danger">Reset</button>
+          <button type="button" id="exportCsv" class="btn btn-primary">Export CSV</button>
+          <button type="button" onclick="window.print()" class="btn btn-outline">Cetak</button>
+        </div>
+      </div>
+      <div class="helper-text">Gunakan kolom pencarian (Cari) di kanan atas tabel untuk filter lebih detail berdasarkan Nama, NIP, atau Jabatan.</div>
+    </section>
+
+    <section class="card">
+      <div class="table-toolbar no-print">
+        <div class="entries-control">
+          <label for="entriesSelect">Tampilkan</label>
+          <select id="entriesSelect">
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="200" selected>200</option>
+            <option value="all">Semua</option>
+          </select>
+          <span>entri</span>
+        </div>
+
+        <div class="search-control">
+          <label for="searchInput">Cari:</label>
+          <input type="search" id="searchInput" placeholder="Ketik Nama / NIP / Jabatan...">
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="pegawaiTable">
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="no" style="width:58px;text-align:center;">No <span class="sort-ind">&#9650;&#9660;</span></th>
+              <th class="sortable" data-sort="nama">Nama Lengkap <span class="sort-ind">&#9650;&#9660;</span></th>
+              <th class="sortable" data-sort="nip">NIP <span class="sort-ind">&#9650;&#9660;</span></th>
+              <th class="sortable" data-sort="jabatan">Jabatan <span class="sort-ind">&#9650;&#9660;</span></th>
+              <th class="sortable" data-sort="pangkat">Pangkat/Gol <span class="sort-ind">&#9650;&#9660;</span></th>
+              <th class="sortable" data-sort="unit" id="unitHeader">Unit Kerja (SK Kemenhut) <span class="sort-ind">&#9650;&#9660;</span></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="6" class="empty-state">Memuat data pegawai...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer no-print">
+        <div id="tableInfo">Memuat...</div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    &copy; <span id="yearNow"></span> Balai Konservasi Sumber Daya Alam Kalimantan Timur &bull; Sistem Data Pegawai
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    (async function () {
+      document.getElementById('yearNow').textContent = new Date().getFullYear();
+
+      if (!BKSDA.isConfigured()) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const client = BKSDA.createClient();
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const role = await BKSDA.getUserRole(client, session.user.id);
+      if (role === 'admin') {
+        document.getElementById('adminBtn').style.display = 'inline-flex';
+      }
+
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await client.auth.signOut();
+        window.location.href = 'login.html';
+      });
+
+      const [{ data: units }, { data: pegawai }, { data: settingsArr }] = await Promise.all([
+        client.from('unit_kerja').select('*').order('urutan').order('nama_unit'),
+        client.from('pegawai').select('*').order('no_urut').order('id'),
+        client.from('app_settings').select('*'),
+      ]);
+
+      const unitById = {};
+      const filterUnit = document.getElementById('filterUnit');
+      (units || []).forEach((u) => {
+        unitById[u.id] = u.nama_unit;
+        const opt = document.createElement('option');
+        opt.value = u.nama_unit;
+        opt.textContent = u.nama_unit;
+        filterUnit.appendChild(opt);
+      });
+
+      const settings = {};
+      (settingsArr || []).forEach((s) => { settings[s.setting_key] = s.setting_value; });
+
+      const allData = pegawai || [];
+      const golSet = new Map();
+      allData.forEach((p) => {
+        const k = p.golongan_kode || BKSDA.extractGolonganKode(p.pangkat_gol);
+        if (k && !golSet.has(k)) golSet.set(k, BKSDA.rankScore(k));
+      });
+      const sortedGols = [...golSet.entries()].sort((a, b) => b[1] - a[1]);
+      const golOptGroup = document.getElementById('golOptGroup');
+      sortedGols.forEach(([kode]) => {
+        const opt = document.createElement('option');
+        opt.value = kode;
+        opt.textContent = kode;
+        golOptGroup.appendChild(opt);
+      });
+
+      let dasar = 'kemenhut';
+      let currentPage = 1;
+      let sortCol = null;
+      let sortAsc = true;
+      let filtered = [];
+
+      const pageMeta = document.getElementById('pageMeta');
+      const unitHeader = document.getElementById('unitHeader');
+      const tbody = document.getElementById('tableBody');
+      const countBadge = document.getElementById('countBadge');
+      const tableInfo = document.getElementById('tableInfo');
+      const paginationEl = document.getElementById('pagination');
+      const filterGol = document.getElementById('filterGolongan');
+      const searchInput = document.getElementById('searchInput');
+      const entriesSelect = document.getElementById('entriesSelect');
+
+      function getUnitName(p) {
+        const id = dasar === 'balai' ? (p.unit_kerja_balai_id || p.unit_kerja_id) : p.unit_kerja_id;
+        return unitById[id] || '-';
+      }
+
+      function updateMeta() {
+        const sumber = settings.sumber_data || 'SIMPEG';
+        const label = dasar === 'balai' ? 'SK Penempatan Balai' : 'SK Penempatan Kemenhut';
+        const tgl = dasar === 'balai'
+          ? (settings.last_updated_balai || settings.last_updated || '')
+          : (settings.last_updated_kemenhut || settings.last_updated || '');
+        pageMeta.innerHTML = `Data ini berdasarkan <strong>${BKSDA.escapeHtml(sumber)}</strong> &bull; <strong>${BKSDA.escapeHtml(label)}</strong> | updated : <strong>${BKSDA.escapeHtml(BKSDA.formatTanggalIndo(tgl))}</strong>`;
+        unitHeader.innerHTML = `Unit Kerja (${dasar === 'balai' ? 'SK Balai' : 'SK Kemenhut'}) <span class="sort-ind">&#9650;&#9660;</span>`;
+      }
+
+      function applyFilters() {
+        const unitVal = filterUnit.value.toLowerCase();
+        const golVal = filterGol.value.toLowerCase();
+        const q = searchInput.value.trim().toLowerCase();
+
+        filtered = allData.filter((p) => {
+          const uName = getUnitName(p);
+          if (unitVal && uName.toLowerCase() !== unitVal) return false;
+          if (golVal) {
+            if (golVal.startsWith('__status:')) {
+              const target = golVal.slice(9);
+              if ((p.status_kepegawaian || '').toLowerCase() !== target) return false;
+            } else {
+              const g = (p.golongan_kode || BKSDA.extractGolonganKode(p.pangkat_gol)).toLowerCase();
+              if (g !== golVal && !(p.pangkat_gol || '').toLowerCase().includes(golVal)) return false;
+            }
+          }
+          if (q) {
+            const hay = [p.nama_lengkap, p.nip, p.jabatan, p.pangkat_gol, uName, p.penempatan_balai || ''].join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (sortCol) {
+          filtered.sort((a, b) => {
+            if (sortCol === 'no') return sortAsc ? (a.no_urut - b.no_urut) : (b.no_urut - a.no_urut);
+            if (sortCol === 'pangkat') {
+              const sa = BKSDA.rankScore(a.golongan_kode || BKSDA.extractGolonganKode(a.pangkat_gol));
+              const sb = BKSDA.rankScore(b.golongan_kode || BKSDA.extractGolonganKode(b.pangkat_gol));
+              if (sa !== sb) return sortAsc ? (sa - sb) : (sb - sa);
+            }
+            const getVal = (x) => {
+              if (sortCol === 'nama') return x.nama_lengkap || '';
+              if (sortCol === 'nip') return x.nip || '';
+              if (sortCol === 'jabatan') return x.jabatan || '';
+              if (sortCol === 'pangkat') return x.pangkat_gol || '';
+              if (sortCol === 'unit') return getUnitName(x);
+              return '';
+            };
+            const va = getVal(a).toLowerCase();
+            const vb = getVal(b).toLowerCase();
+            return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+          });
+        }
+
+        currentPage = 1;
+        render();
+      }
+
+      function render() {
+        const perPageVal = entriesSelect.value;
+        const perPage = perPageVal === 'all' ? Math.max(filtered.length, 1) : parseInt(perPageVal, 10);
+        const total = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / perPage));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        const start = (currentPage - 1) * perPage;
+        const end = Math.min(start + perPage, total);
+
+        countBadge.textContent = `Menampilkan ${total} dari ${allData.length} Pegawai`;
+        tableInfo.textContent = total === 0
+          ? 'Menampilkan 0 entri'
+          : `Menampilkan ${start + 1} sampai ${end} dari ${total} entri`;
+
+        if (total === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Tidak ada data pegawai yang cocok dengan filter / pencarian.</td></tr>';
+        } else {
+          const rowsHtml = [];
+          for (let i = start; i < end; i++) {
+            const p = filtered[i];
+            const uName = getUnitName(p);
+            const detail = (dasar === 'balai' && p.penempatan_balai)
+              ? `<div style="font-size:12px;color:#475569;margin-top:2px;">${BKSDA.escapeHtml(p.penempatan_balai)}</div>`
+              : '';
+            rowsHtml.push(
+              `<tr>
+                <td class="no-col">${p.no_urut}</td>
+                <td class="nama-col">${BKSDA.escapeHtml(p.nama_lengkap)}</td>
+                <td class="nip-col">${BKSDA.escapeHtml(p.nip)}</td>
+                <td>${BKSDA.escapeHtml(p.jabatan)}</td>
+                <td>${BKSDA.escapeHtml(p.pangkat_gol)}</td>
+                <td>${BKSDA.escapeHtml(uName)}${detail}</td>
+              </tr>`
+            );
+          }
+          tbody.innerHTML = rowsHtml.join('');
+        }
+
+        paginationEl.innerHTML = '';
+        if (totalPages > 1) {
+          const prev = document.createElement('button');
+          prev.textContent = 'Sebelumnya';
+          prev.disabled = currentPage === 1;
+          prev.onclick = () => { currentPage--; render(); };
+          paginationEl.appendChild(prev);
+
+          for (let p = 1; p <= totalPages; p++) {
+            const btn = document.createElement('button');
+            btn.textContent = String(p);
+            if (p === currentPage) btn.classList.add('active');
+            btn.onclick = () => { currentPage = p; render(); };
+            paginationEl.appendChild(btn);
+          }
+
+          const next = document.createElement('button');
+          next.textContent = 'Berikutnya';
+          next.disabled = currentPage === totalPages;
+          next.onclick = () => { currentPage++; render(); };
+          paginationEl.appendChild(next);
+        }
+      }
+
+      document.querySelectorAll('.dasar-tab').forEach((tab) => {
+        tab.addEventListener('click', (e) => {
+          e.preventDefault();
+          document.querySelectorAll('.dasar-tab').forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          dasar = tab.dataset.dasar;
+          updateMeta();
+          applyFilters();
+        });
+      });
+
+      filterUnit.addEventListener('change', applyFilters);
+      filterGol.addEventListener('change', applyFilters);
+      searchInput.addEventListener('input', applyFilters);
+      entriesSelect.addEventListener('change', () => { currentPage = 1; render(); });
+
+      document.getElementById('resetFilter').addEventListener('click', () => {
+        filterUnit.value = '';
+        filterGol.value = '';
+        searchInput.value = '';
+        sortCol = null;
+        sortAsc = true;
+        applyFilters();
+      });
+
+      document.getElementById('exportCsv').addEventListener('click', () => {
+        const esc = (v) => `"${String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
+        const lines = [['No', 'Nama Lengkap', 'NIP', 'Jabatan', 'Pangkat/Gol', 'Unit Kerja', 'Status'].map(esc).join(',')];
+        filtered.forEach((p) => {
+          lines.push([
+            p.no_urut,
+            p.nama_lengkap,
+            p.nip ? `="${p.nip}"` : '',
+            p.jabatan,
+            p.pangkat_gol,
+            getUnitName(p),
+            p.status_kepegawaian,
+          ].map((v, i) => (i === 2 && String(v).startsWith('="') ? v : esc(v))).join(','));
+        });
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `data-pegawai-bksda-kaltim-${dasar}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.querySelectorAll('#pegawaiTable thead th.sortable').forEach((th) => {
+        th.addEventListener('click', () => {
+          const col = th.dataset.sort;
+          if (sortCol === col) sortAsc = !sortAsc;
+          else { sortCol = col; sortAsc = true; }
+          applyFilters();
+        });
+      });
+
+      updateMeta();
+      applyFilters();
+    })();
+  </script>
+</body>
+</html>
