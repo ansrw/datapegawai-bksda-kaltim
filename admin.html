@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Admin - DATA PEGAWAI BKSDA KALTIM</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <nav class="admin-nav no-print">
+    <div class="admin-nav-left">
+      <span class="admin-brand">ADMIN BKSDA KALTIM</span>
+      <a href="#pegawai" class="nav-link active" data-tab="pegawai">Data Pegawai</a>
+      <a href="#import" class="nav-link" data-tab="import">Import CSV SIMPEG</a>
+      <a href="#pengaturan" class="nav-link" data-tab="pengaturan">Pengaturan DUK</a>
+    </div>
+    <div class="admin-nav-right">
+      <a href="index.html" class="nav-link">Lihat Website &nearr;</a>
+      <a href="#" id="logoutBtn" class="nav-link" style="color:#fecaca;">Keluar</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="alertBox" class="alert" style="display:none;"></div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Pegawai</div>
+        <div class="stat-value" id="statTotal">-</div>
+        <div class="stat-sub" id="statSplit">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Unit Kerja</div>
+        <div class="stat-value" id="statUnits">-</div>
+        <div class="stat-sub">Terdaftar di Supabase</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Sumber Data</div>
+        <div class="stat-value" style="font-size:22px;" id="statSumber">-</div>
+        <div class="stat-sub">Ditampilkan di halaman utama</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">SK Balai Diperbarui</div>
+        <div class="stat-value" style="font-size:18px;margin-top:8px;" id="statBalaiDate">-</div>
+        <div class="stat-sub" id="statKemenhutDate">-</div>
+      </div>
+    </div>
+
+    <!-- TAB: DATA PEGAWAI -->
+    <section id="tab-pegawai" class="card">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;">
+        <div>
+          <h2 style="margin:0;font-size:18px;">Daftar Pegawai (Sesuai Urutan DUK)</h2>
+          <div class="helper-text" style="margin-top:2px;">Tambah, edit, atau hapus pegawai lalu klik <strong>Urutkan Ulang DUK</strong> agar nomor urut otomatis diperbarui.</div>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="btnAdd" class="btn btn-primary">+ Tambah Pegawai</button>
+          <button type="button" id="btnRecalc" class="btn btn-warning">Urutkan Ulang DUK</button>
+        </div>
+      </div>
+
+      <!-- Form Tambah / Edit -->
+      <div id="formPanel" class="card" style="background:#f8fafc;border-color:#cbd5e1;display:none;margin-bottom:18px;">
+        <h3 id="formTitle" style="margin:0 0 14px;font-size:16px;">Tambah Pegawai Baru</h3>
+        <form id="pegawaiForm">
+          <input type="hidden" id="f_id">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="f_nama">Nama Lengkap (beserta gelar) *</label>
+              <input type="text" id="f_nama" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label for="f_nip">NIP</label>
+              <input type="text" id="f_nip" class="form-control">
+            </div>
+            <div class="form-group">
+              <label for="f_status">Status Kepegawaian</label>
+              <select id="f_status" class="form-control">
+                <option value="PNS">PNS</option>
+                <option value="PPPK">PPPK</option>
+                <option value="CPNS">CPNS</option>
+                <option value="PPNPN/Honorer">PPNPN/Honorer</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="f_jabatan">Jabatan *</label>
+              <input type="text" id="f_jabatan" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label for="f_pangkat">Pangkat / Golongan *</label>
+              <select id="f_pangkat" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label for="f_tmt">TMT Pangkat (opsional)</label>
+              <input type="date" id="f_tmt" class="form-control">
+            </div>
+            <div class="form-group">
+              <label for="f_unit_kemenhut">Unit Kerja (SK Kemenhut) *</label>
+              <select id="f_unit_kemenhut" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label for="f_unit_balai">Unit Kerja (SK Balai)</label>
+              <select id="f_unit_balai" class="form-control"></select>
+            </div>
+            <div class="form-group full">
+              <label for="f_penempatan_balai">Detail Penempatan / Resor / Rangkap (SK Balai)</label>
+              <input type="text" id="f_penempatan_balai" class="form-control" placeholder="Contoh: Merangkap Kepala Resor KSDA Wilayah 01 Berau">
+            </div>
+          </div>
+          <div style="margin-top:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary" id="btnSave">Simpan</button>
+            <button type="button" class="btn btn-outline" id="btnCancelForm">Batal</button>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-left:8px;cursor:pointer;">
+              <input type="checkbox" id="f_autosort" checked> Otomatis urutkan ulang DUK setelah disimpan
+            </label>
+          </div>
+        </form>
+      </div>
+
+      <div class="table-toolbar">
+        <div class="search-control">
+          <label for="adminSearch">Cari:</label>
+          <input type="search" id="adminSearch" placeholder="Nama / NIP / Jabatan...">
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:52px;text-align:center;">No</th>
+              <th>Nama Lengkap</th>
+              <th>NIP</th>
+              <th>Jabatan</th>
+              <th>Pangkat/Gol</th>
+              <th>Unit (SK Kemenhut)</th>
+              <th>Unit (SK Balai)</th>
+              <th style="width:120px;text-align:center;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="adminTableBody">
+            <tr><td colspan="8" class="empty-state">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB: IMPORT CSV -->
+    <section id="tab-import" class="card" style="display:none;">
+      <h2 style="margin-top:0;font-size:18px;">Import CSV SIMPEG / Excel</h2>
+      <div class="alert alert-info" style="font-size:13px;">
+        Buka file Excel Anda lalu pilih <strong>Save As &rarr; CSV UTF-8 (*.csv)</strong>. Kolom minimal: <code>Nama Lengkap</code>, <code>Jabatan</code>, <code>Pangkat/Gol</code> (opsional: <code>No</code>, <code>NIP</code>, <code>TMT Pangkat</code>, <code>Unit Kerja</code>, <code>Status</code>). Sistem otomatis mendeteksi pemisah koma (<code>,</code>) maupun titik koma (<code>;</code>).
+      </div>
+      <form id="importForm">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="csvFile">Pilih File CSV (.csv) *</label>
+            <input type="file" id="csvFile" class="form-control" accept=".csv,.txt" required>
+          </div>
+          <div class="form-group">
+            <label for="impTarget">Target SK Penempatan</label>
+            <select id="impTarget" class="form-control">
+              <option value="kemenhut">SK Penempatan Kemenhut</option>
+              <option value="balai">SK Penempatan Balai</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="impMode">Mode Import</label>
+            <select id="impMode" class="form-control">
+              <option value="upsert">Update &amp; Tambah (cocokkan NIP)</option>
+              <option value="replace">Ganti Semua Data</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;margin:0;">
+              <input type="checkbox" id="impAutoSort" checked> Otomatis urutkan ulang DUK setelah import
+            </label>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <button type="submit" class="btn btn-primary" id="btnImport">Upload &amp; Import CSV</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB: PENGATURAN DUK -->
+    <section id="tab-pengaturan" class="card" style="display:none;max-width:680px;">
+      <h2 style="margin-top:0;font-size:18px;">Pengaturan Sumber Data &amp; Tanggal Update</h2>
+      <form id="settingsForm">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="s_sumber">Label Sumber Data</label>
+            <select id="s_sumber" class="form-control">
+              <option value="DUK">DUK</option>
+              <option value="SIMPEG">SIMPEG</option>
+              <option value="DUK & SIMPEG">DUK &amp; SIMPEG</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="s_tgl_kemenhut">Tanggal Update SK Kemenhut</label>
+            <input type="date" id="s_tgl_kemenhut" class="form-control">
+          </div>
+          <div class="form-group">
+            <label for="s_tgl_balai">Tanggal Update SK Balai</label>
+            <input type="date" id="s_tgl_balai" class="form-control">
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer no-print">
+    Portal Admin &bull; Balai Konservasi Sumber Daya Alam Kalimantan Timur
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    (async function () {
+      if (!BKSDA.isConfigured()) { window.location.href = 'login.html'; return; }
+      const client = BKSDA.createClient();
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) { window.location.href = 'login.html?next=admin'; return; }
+      const role = await BKSDA.getUserRole(client, session.user.id);
+      if (role !== 'admin') {
+        alert('Akun ini hanya memiliki akses baca (bukan admin).');
+        window.location.href = 'index.html';
+        return;
+      }
+
+      document.getElementById('logoutBtn').addEventListener('click', async (e) => {
+        e.preventDefault();
+        await client.auth.signOut();
+        window.location.href = 'login.html';
+      });
+
+      const alertBox = document.getElementById('alertBox');
+      function showAlert(type, msg) {
+        alertBox.className = `alert alert-${type}`;
+        alertBox.textContent = msg;
+        alertBox.style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // Tabs
+      document.querySelectorAll('.admin-nav a[data-tab]').forEach((link) => {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          const t = link.dataset.tab;
+          document.querySelectorAll('.admin-nav a[data-tab]').forEach((a) => a.classList.remove('active'));
+          link.classList.add('active');
+          ['pegawai', 'import', 'pengaturan'].forEach((id) => {
+            document.getElementById('tab-' + id).style.display = id === t ? 'block' : 'none';
+          });
+        });
+      });
+
+      // Isi dropdown pangkat
+      const fPangkat = document.getElementById('f_pangkat');
+      fPangkat.innerHTML = '<option value="">-- Pilih Pangkat/Golongan --</option>' +
+        BKSDA.PANGKAT_LIST.map(([, label]) => `<option value="${BKSDA.escapeHtml(label)}">${BKSDA.escapeHtml(label)}</option>`).join('');
+
+      let units = [];
+      let unitById = {};
+      let allPegawai = [];
+      let settings = {};
+
+      async function loadAll() {
+        const [uRes, pRes, sRes] = await Promise.all([
+          client.from('unit_kerja').select('*').order('urutan').order('nama_unit'),
+          client.from('pegawai').select('*').order('no_urut').order('id'),
+          client.from('app_settings').select('*'),
+        ]);
+        units = uRes.data || [];
+        allPegawai = pRes.data || [];
+        settings = {};
+        (sRes.data || []).forEach((s) => { settings[s.setting_key] = s.setting_value; });
+
+        unitById = {};
+        const uK = document.getElementById('f_unit_kemenhut');
+        const uB = document.getElementById('f_unit_balai');
+        uK.innerHTML = '<option value="">-- Pilih Unit Kerja --</option>';
+        uB.innerHTML = '<option value="">-- Samakan dengan SK Kemenhut --</option>';
+        units.forEach((u) => {
+          unitById[u.id] = u.nama_unit;
+          uK.innerHTML += `<option value="${u.id}">${BKSDA.escapeHtml(u.nama_unit)}</option>`;
+          uB.innerHTML += `<option value="${u.id}">${BKSDA.escapeHtml(u.nama_unit)}</option>`;
+        });
+
+        const pns = allPegawai.filter((p) => (p.status_kepegawaian || 'PNS') === 'PNS').length;
+        const pppk = allPegawai.filter((p) => p.status_kepegawaian === 'PPPK').length;
+        document.getElementById('statTotal').textContent = allPegawai.length;
+        document.getElementById('statSplit').textContent = `PNS: ${pns} | PPPK: ${pppk}`;
+        document.getElementById('statUnits').textContent = units.length;
+        document.getElementById('statSumber').textContent = settings.sumber_data || 'SIMPEG';
+        document.getElementById('statBalaiDate').textContent = BKSDA.formatTanggalIndo(settings.last_updated_balai || settings.last_updated);
+        document.getElementById('statKemenhutDate').textContent = 'Kemenhut: ' + BKSDA.formatTanggalIndo(settings.last_updated_kemenhut || settings.last_updated);
+
+        document.getElementById('s_sumber').value = settings.sumber_data || 'SIMPEG';
+        document.getElementById('s_tgl_kemenhut').value = settings.last_updated_kemenhut || settings.last_updated || '';
+        document.getElementById('s_tgl_balai').value = settings.last_updated_balai || settings.last_updated || '';
+
+        renderTable();
+      }
+
+      function renderTable() {
+        const q = document.getElementById('adminSearch').value.trim().toLowerCase();
+        const list = allPegawai.filter((p) => {
+          if (!q) return true;
+          return [p.nama_lengkap, p.nip, p.jabatan, p.pangkat_gol].join(' ').toLowerCase().includes(q);
+        });
+        const tbody = document.getElementById('adminTableBody');
+        if (list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Tidak ada data pegawai.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map((p) => {
+          const uk = unitById[p.unit_kerja_id] || '-';
+          const ub = unitById[p.unit_kerja_balai_id || p.unit_kerja_id] || '-';
+          const diff = uk !== ub ? '<span class="diff-tag">Beda</span>' : '';
+          const badge = p.status_kepegawaian !== 'PNS'
+            ? `<span class="badge badge-pppk" style="margin-left:4px;">${BKSDA.escapeHtml(p.status_kepegawaian)}</span>`
+            : '';
+          return `<tr>
+            <td class="no-col">${p.no_urut}</td>
+            <td class="nama-col">${BKSDA.escapeHtml(p.nama_lengkap)}${badge}</td>
+            <td class="nip-col">${BKSDA.escapeHtml(p.nip)}</td>
+            <td>${BKSDA.escapeHtml(p.jabatan)}</td>
+            <td>${BKSDA.escapeHtml(p.pangkat_gol)}</td>
+            <td>${BKSDA.escapeHtml(uk)}</td>
+            <td>${BKSDA.escapeHtml(ub)}${diff}</td>
+            <td style="text-align:center;white-space:nowrap;">
+              <button type="button" class="btn btn-sm btn-outline" onclick="editRow(${p.id})">Edit</button>
+              <button type="button" class="btn btn-sm btn-danger" onclick="delRow(${p.id})">Hapus</button>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+
+      document.getElementById('adminSearch').addEventListener('input', renderTable);
+
+      const formPanel = document.getElementById('formPanel');
+      const form = document.getElementById('pegawaiForm');
+
+      document.getElementById('btnAdd').addEventListener('click', () => {
+        document.getElementById('formTitle').textContent = 'Tambah Pegawai Baru';
+        form.reset();
+        document.getElementById('f_id').value = '';
+        document.getElementById('f_autosort').checked = true;
+        formPanel.style.display = 'block';
+        formPanel.scrollIntoView({ behavior: 'smooth' });
+      });
+
+      document.getElementById('btnCancelForm').addEventListener('click', () => {
+        formPanel.style.display = 'none';
+      });
+
+      window.editRow = function (id) {
+        const p = allPegawai.find((x) => x.id === id);
+        if (!p) return;
+        document.getElementById('formTitle').textContent = 'Edit Data Pegawai';
+        document.getElementById('f_id').value = p.id;
+        document.getElementById('f_nama').value = p.nama_lengkap || '';
+        document.getElementById('f_nip').value = p.nip || '';
+        document.getElementById('f_status').value = p.status_kepegawaian || 'PNS';
+        document.getElementById('f_jabatan').value = p.jabatan || '';
+        if (![...fPangkat.options].some((o) => o.value === p.pangkat_gol)) {
+          const opt = document.createElement('option');
+          opt.value = p.pangkat_gol;
+          opt.textContent = p.pangkat_gol;
+          fPangkat.appendChild(opt);
+        }
+        fPangkat.value = p.pangkat_gol || '';
+        document.getElementById('f_tmt').value = p.tmt_pangkat || '';
+        document.getElementById('f_unit_kemenhut').value = p.unit_kerja_id || '';
+        document.getElementById('f_unit_balai').value = p.unit_kerja_balai_id || '';
+        document.getElementById('f_penempatan_balai').value = p.penempatan_balai || '';
+        formPanel.style.display = 'block';
+        formPanel.scrollIntoView({ behavior: 'smooth' });
+      };
+
+      async function recalculateDuk() {
+        const { data } = await client.from('pegawai').select('*');
+        const sorted = BKSDA.sortDuk(data || []);
+        const updates = sorted.map((p, idx) =>
+          client.from('pegawai').update({
+            no_urut: idx + 1,
+            golongan_kode: p.golongan_kode || BKSDA.extractGolonganKode(p.pangkat_gol),
+          }).eq('id', p.id)
+        );
+        await Promise.all(updates);
+      }
+
+      async function touchDate(key) {
+        const today = new Date().toISOString().slice(0, 10);
+        await client.from('app_settings').upsert([
+          { setting_key: 'last_updated', setting_value: today },
+          { setting_key: key, setting_value: today },
+        ]);
+      }
+
+      window.delRow = async function (id) {
+        const p = allPegawai.find((x) => x.id === id);
+        if (!p || !confirm(`Hapus pegawai ${p.nama_lengkap}?`)) return;
+        const { error } = await client.from('pegawai').delete().eq('id', id);
+        if (error) { showAlert('danger', 'Gagal menghapus: ' + error.message); return; }
+        await recalculateDuk();
+        showAlert('success', 'Data pegawai berhasil dihapus dan urutan DUK disesuaikan.');
+        await loadAll();
+      };
+
+      document.getElementById('btnRecalc').addEventListener('click', async () => {
+        if (!confirm('Hitung ulang nomor urut DUK untuk semua pegawai sekarang?')) return;
+        await recalculateDuk();
+        await touchDate('last_updated_kemenhut');
+        showAlert('success', 'Urutan DUK berhasil dihitung ulang.');
+        await loadAll();
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('f_id').value;
+        const uk = parseInt(document.getElementById('f_unit_kemenhut').value, 10);
+        const ubRaw = document.getElementById('f_unit_balai').value;
+        const ub = ubRaw ? parseInt(ubRaw, 10) : uk;
+        const pangkat = fPangkat.value;
+        const payload = {
+          nama_lengkap: document.getElementById('f_nama').value.trim(),
+          nip: document.getElementById('f_nip').value.replace(/\s+/g, ''),
+          status_kepegawaian: document.getElementById('f_status').value,
+          jabatan: document.getElementById('f_jabatan').value.trim(),
+          pangkat_gol: pangkat,
+          golongan_kode: BKSDA.extractGolonganKode(pangkat),
+          tmt_pangkat: document.getElementById('f_tmt').value || null,
+          unit_kerja_id: uk,
+          unit_kerja_balai_id: ub,
+          penempatan_balai: document.getElementById('f_penempatan_balai').value.trim() || null,
+        };
+
+        const res = id
+          ? await client.from('pegawai').update(payload).eq('id', parseInt(id, 10))
+          : await client.from('pegawai').insert([{ ...payload, no_urut: allPegawai.length + 1 }]);
+
+        if (res.error) { showAlert('danger', 'Gagal menyimpan: ' + res.error.message); return; }
+        if (document.getElementById('f_autosort').checked) await recalculateDuk();
+        await touchDate('last_updated_kemenhut');
+        formPanel.style.display = 'none';
+        showAlert('success', id ? 'Data pegawai berhasil diperbarui.' : 'Pegawai baru berhasil ditambahkan.');
+        await loadAll();
+      });
+
+      // Import CSV client-side
+      function parseCsvLine(line, delim) {
+        const res = [];
+        let cur = '';
+        let inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (inQ) {
+            if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') inQ = false;
+            else cur += ch;
+          } else {
+            if (ch === '"') inQ = true;
+            else if (ch === delim) { res.push(cur); cur = ''; }
+            else cur += ch;
+          }
+        }
+        res.push(cur);
+        return res;
+      }
+
+      function findCol(headers, cands) {
+        const norm = headers.map((h) => h.replace(/^\uFEFF/, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+        for (const c of cands) { const i = norm.indexOf(c); if (i >= 0) return i; }
+        for (const c of cands) { const i = norm.findIndex((h) => h.includes(c)); if (i >= 0) return i; }
+        return -1;
+      }
+
+      async function findOrCreateUnit(nama) {
+        const clean = String(nama || '').trim();
+        if (!clean) return null;
+        const found = units.find((u) => u.nama_unit.toLowerCase() === clean.toLowerCase());
+        if (found) return found.id;
+        const { data } = await client.from('unit_kerja').insert([{ nama_unit: clean, urutan: units.length + 1 }]).select().single();
+        if (data) { units.push(data); unitById[data.id] = data.nama_unit; return data.id; }
+        return null;
+      }
+
+      document.getElementById('importForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = document.getElementById('csvFile').files[0];
+        if (!file) return;
+        const target = document.getElementById('impTarget').value;
+        const mode = document.getElementById('impMode').value;
+        const autoSort = document.getElementById('impAutoSort').checked;
+
+        if (mode === 'replace' && !confirm('Mode "Ganti Semua Data" akan menghapus seluruh data lama. Lanjutkan?')) return;
+
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+        if (lines.length < 2) { showAlert('danger', 'File CSV kosong atau tidak memiliki data.'); return; }
+
+        const delim = (lines[0].split(';').length > lines[0].split(',').length) ? ';' : ',';
+        const headers = parseCsvLine(lines[0], delim);
+        const cNo = findCol(headers, ['no', 'no urut', 'urut']);
+        const cNama = findCol(headers, ['nama lengkap', 'nama', 'nama pegawai']);
+        const cNip = findCol(headers, ['nip', 'nomor induk pegawai']);
+        const cJab = findCol(headers, ['jabatan', 'nama jabatan']);
+        const cPangkat = findCol(headers, ['pangkat gol', 'pangkat golongan', 'pangkat', 'golongan']);
+        const cTmt = findCol(headers, ['tmt pangkat', 'tmt gol', 'tmt']);
+        const cUnit = findCol(headers, ['unit kerja', 'unit', 'satuan kerja']);
+        const cStatus = findCol(headers, ['status', 'status kepegawaian']);
+
+        if (cNama < 0 || cJab < 0 || cPangkat < 0) {
+          showAlert('danger', 'Kolom wajib tidak ditemukan (minimal: Nama Lengkap, Jabatan, Pangkat/Gol).');
+          return;
+        }
+
+        const btn = document.getElementById('btnImport');
+        btn.disabled = true;
+        btn.textContent = 'Mengimport...';
+
+        if (mode === 'replace') {
+          await client.from('pegawai').delete().neq('id', 0);
+          allPegawai = [];
+        }
+
+        let inserted = 0;
+        let updated = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCsvLine(lines[i], delim);
+          const nama = (cols[cNama] || '').trim();
+          if (!nama) continue;
+          const rawNip = cNip >= 0 ? (cols[cNip] || '').trim() : '';
+          const nip = rawNip.replace(/^="?|"?$/g, '').replace(/\s+/g, '');
+          const jab = (cols[cJab] || '').trim();
+          const pangkat = (cols[cPangkat] || '').trim();
+          const tmt = cTmt >= 0 ? ((cols[cTmt] || '').trim() || null) : null;
+          const unitId = cUnit >= 0 ? await findOrCreateUnit(cols[cUnit]) : null;
+          const status = cStatus >= 0 ? ((cols[cStatus] || 'PNS').trim() || 'PNS') : 'PNS';
+          const noUrut = (cNo >= 0 && /^\d+$/.test((cols[cNo] || '').trim())) ? parseInt(cols[cNo], 10) : i;
+
+          const existing = (mode === 'upsert' && nip) ? allPegawai.find((p) => p.nip === nip) : null;
+          if (existing) {
+            const upd = {
+              no_urut: noUrut, nama_lengkap: nama, jabatan: jab, pangkat_gol: pangkat,
+              golongan_kode: BKSDA.extractGolonganKode(pangkat), tmt_pangkat: tmt, status_kepegawaian: status,
+            };
+            if (target === 'balai') upd.unit_kerja_balai_id = unitId;
+            else upd.unit_kerja_id = unitId;
+            await client.from('pegawai').update(upd).eq('id', existing.id);
+            updated++;
+          } else {
+            await client.from('pegawai').insert([{
+              no_urut: noUrut, nama_lengkap: nama, nip, jabatan: jab, pangkat_gol: pangkat,
+              golongan_kode: BKSDA.extractGolonganKode(pangkat), tmt_pangkat: tmt,
+              unit_kerja_id: unitId, unit_kerja_balai_id: unitId, status_kepegawaian: status,
+            }]);
+            inserted++;
+          }
+        }
+
+        if (autoSort) await recalculateDuk();
+        await touchDate(target === 'balai' ? 'last_updated_balai' : 'last_updated_kemenhut');
+
+        btn.disabled = false;
+        btn.textContent = 'Upload & Import CSV';
+        showAlert('success', `Import selesai! Baru: ${inserted}, Update: ${updated}.`);
+        await loadAll();
+      });
+
+      document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await client.from('app_settings').upsert([
+          { setting_key: 'sumber_data', setting_value: document.getElementById('s_sumber').value },
+          { setting_key: 'last_updated_kemenhut', setting_value: document.getElementById('s_tgl_kemenhut').value },
+          { setting_key: 'last_updated_balai', setting_value: document.getElementById('s_tgl_balai').value },
+        ]);
+        showAlert('success', 'Pengaturan berhasil disimpan.');
+        await loadAll();
+      });
+
+      await loadAll();
+    })();
+  </script>
+</body>
+</html>
